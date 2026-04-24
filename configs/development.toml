@@ -1,0 +1,16 @@
+[docker]
+host = "unix:///var/run/docker.sock"
+timeout = "100s"
+
+[docker.registry]
+host = "dev.sova.local:5000"
+username = "sova"
+password = "12345678"
+
+[deploy]
+project = ""
+service = ""
+container = ""
+image = ""
+ports = []
+env = []

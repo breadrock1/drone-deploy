@@ -1,0 +1,29 @@
+name: test
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: on-failure
+    networks:
+      - test-net
+    ports:
+      - '5433:5432'
+    environment:
+      POSTGRES_DB: 'monitoring'
+      POSTGRES_USER: 'postgres'
+      POSTGRES_PASSWORD: 'postgres'
+
+  monitoring-manager:
+    image: dev.sova.local:5000/monitoring-manager:v0.0.1-silicon
+    restart: on-failure
+    networks:
+      - test-net
+    env_file:
+      - .env.test
+    volumes:
+      - './configs:/app/configs:ro'
+
+networks:
+  test-net:
+    name: test-net
+    driver: bridge

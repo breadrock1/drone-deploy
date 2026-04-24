@@ -1,0 +1,226 @@
+package docker
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"time"
+
+	"drone-deploy/internal/application/services/manager"
+	"drone-deploy/internal/shared/kernel"
+
+	"github.com/docker/docker/api/types/container"
+	"github.com/docker/docker/api/types/filters"
+	"github.com/docker/docker/api/types/image"
+	"github.com/docker/docker/api/types/network"
+	"github.com/docker/docker/client"
+)
+
+const ImageNameLabel = "com.docker.compose.service"
+
+type Client struct {
+	config Config
+	client *client.Client
+}
+
+func CreateClient(config Config) (*Client, error) {
+	cli, err := client.NewClientWithOpts(
+		client.WithHost(config.Host),
+		client.WithTimeout(config.Timeout),
+		client.WithAPIVersionNegotiation(),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create docker client: %w", err)
+	}
+
+	dockerClient := &Client{
+		config: config,
+		client: cli,
+	}
+
+	return dockerClient, nil
+}
+
+func (c *Client) CloseClient() {
+	if c.client == nil {
+		return
+	}
+
+	err := c.client.Close()
+	if err != nil {
+		slog.Error("failed to close docker client", slog.String("err", err.Error()))
+	}
+}
+
+func (c *Client) PullImage(ctx kernel.Ctx, imageTag kernel.ImageTag) error {
+	pullOptions := image.PullOptions{
+		RegistryAuth: c.config.Registry.GetRegistryAuth(),
+	}
+
+	reader, err := c.client.ImagePull(ctx, imageTag, pullOptions)
+	if err != nil {
+		return fmt.Errorf("failed to pull image: %w", err)
+	}
+	//nolint
+	defer reader.Close()
+
+	dec := json.NewDecoder(reader)
+	for {
+		var msg map[string]interface{}
+		if err := dec.Decode(&msg); err == io.EOF {
+			break
+		} else if err != nil {
+			return err
+		}
+
+		if status, ok := msg["status"]; ok {
+			fmt.Printf("pull status: %v", status)
+		}
+	}
+
+	return nil
+}
+
+func (c *Client) GetContainers(ctx kernel.Ctx, service kernel.ServiceName) ([]manager.ContainerInfo, error) {
+	serviceNameLabel := fmt.Sprintf("%s=%s", ImageNameLabel, service)
+	listOptions := container.ListOptions{
+		All: true,
+		Filters: filters.NewArgs(
+			filters.Arg("label", serviceNameLabel),
+		),
+	}
+
+	containerList, err := c.client.ContainerList(ctx, listOptions)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load containers list: %w", err)
+	}
+
+	containerInfo := IntoContainerInfo(containerList)
+
+	return containerInfo, nil
+}
+
+func (c *Client) GetDetails(ctx kernel.Ctx, containerID kernel.ContainerID) (kernel.ContainerDetailsEntity, error) {
+	var details container.InspectResponse
+	details, err := c.client.ContainerInspect(ctx, containerID)
+	if err != nil {
+		return details, fmt.Errorf("failed to inspect container: %w", err)
+	}
+
+	return details, nil
+}
+
+func (c *Client) StopContainer(ctx kernel.Ctx, containerID kernel.ContainerID) error {
+	timeout := int(c.config.Timeout.Milliseconds())
+	stopOptions := container.StopOptions{
+		Timeout: &timeout,
+	}
+	err := c.client.ContainerStop(ctx, containerID, stopOptions)
+	if err != nil {
+		return fmt.Errorf("failed to stop container: %w", err)
+	}
+
+	return nil
+}
+
+func (c *Client) RemoveContainer(ctx kernel.Ctx, containerID kernel.ContainerID) error {
+	removeOptions := container.RemoveOptions{
+		Force: true,
+	}
+
+	err := c.client.ContainerRemove(ctx, containerID, removeOptions)
+	if err != nil {
+		return fmt.Errorf("failed to remove container: %w", err)
+	}
+
+	return nil
+}
+
+func (c *Client) BuildContainer(ctx kernel.Ctx, imageTag kernel.ImageTag, settings kernel.ContainerDetails) (kernel.ContainerID, error) {
+	containerConfig := &container.Config{
+		Image:      imageTag,
+		Env:        settings.EnvVars,
+		Cmd:        settings.Command,
+		Entrypoint: settings.Entrypoint,
+		Labels:     settings.Labels,
+	}
+
+	hostConfig := &container.HostConfig{
+		AutoRemove:   false,
+		PortBindings: settings.PortBindings,
+		Mounts:       settings.Mounts,
+		NetworkMode:  settings.NetworkMode,
+		RestartPolicy: container.RestartPolicy{
+			Name: "unless-stopped",
+		},
+	}
+
+	networkingConfig := &network.NetworkingConfig{
+		EndpointsConfig: settings.Networks,
+	}
+
+	response, err := c.client.ContainerCreate(
+		ctx,
+		containerConfig,
+		hostConfig,
+		networkingConfig,
+		nil,
+		settings.ContainerName,
+	)
+
+	if err != nil {
+		return "", fmt.Errorf("failed to create container: %w", err)
+	}
+
+	return response.ID, nil
+}
+
+func (c *Client) StartContainer(ctx kernel.Ctx, containerID kernel.ContainerID) error {
+	err := c.client.ContainerStart(ctx, containerID, container.StartOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to start container: %w", err)
+	}
+
+	return nil
+}
+
+func (c *Client) CheckStatus(ctx kernel.Ctx, containerID kernel.ContainerID) error {
+	var err error
+	for retry := c.config.HealthCheck.StartRetry; retry > 0; retry-- {
+		err = c.checkContainerStatus(ctx, containerID)
+		if err != nil {
+			slog.Error("check new image version container error status",
+				slog.String("container", containerID),
+				slog.Int("retry", retry),
+				slog.String("err", err.Error()),
+			)
+
+			time.Sleep(c.config.HealthCheck.RetryDelay)
+			continue
+		}
+
+		slog.Info("new image version container is running",
+			slog.String("container", containerID),
+		)
+		break
+	}
+
+	return err
+}
+
+func (c *Client) checkContainerStatus(ctx kernel.Ctx, containerID kernel.ContainerID) error {
+	details, err := c.GetDetails(ctx, containerID)
+	if err != nil {
+		return fmt.Errorf("failed to get container details: %w", err)
+	}
+
+	switch details.State.Status {
+	case "restarting":
+		fallthrough
+	case "exited":
+		return fmt.Errorf("container %s is exited", containerID)
+	default:
+		return nil
+	}
+}
