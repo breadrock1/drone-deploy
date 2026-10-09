@@ -4,6 +4,8 @@ DEPLOY_SERVER_BIN_FILE_PATH := ./bin/deploy-server
 SWAG_CMD := swag
 MOCKERY_CMD := mockery
 
+GIT_HASH := $(shell git log --format="%h" -n 1)
+
 build:
 	go build -o $(DRONE_BIN_FILE_PATH) ./cmd/drone-deploy
 	go build -o $(DEPLOY_SERVER_BIN_FILE_PATH) ./cmd/deploy-server
