@@ -14,10 +14,12 @@ type IDeployManager interface {
 
 type IRegistryManager interface {
 	PullImage(ctx kernel.Ctx, imageTag kernel.ImageTag) error
+	GetImages(ctx kernel.Ctx) ([]kernel.ImageSummary, error)
 }
 
 type IServiceManager interface {
 	GetContainers(ctx kernel.Ctx, service kernel.ServiceName) ([]ContainerInfo, error)
+	ListContainers(ctx kernel.Ctx) ([]ContainerInfo, error)
 }
 
 type IContainerManager interface {
@@ -27,4 +29,5 @@ type IContainerManager interface {
 	BuildContainer(ctx kernel.Ctx, imageTag kernel.ImageTag, settings kernel.ContainerDetails) (kernel.ContainerID, error)
 	StartContainer(ctx kernel.Ctx, containerID kernel.ContainerID) error
 	CheckStatus(ctx kernel.Ctx, containerID kernel.ContainerID) error
+	RestartContainer(ctx kernel.Ctx, containerID kernel.ContainerID) error
 }

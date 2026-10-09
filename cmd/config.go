@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"drone-deploy/cmd/deploy-server/httpserver"
 	"drone-deploy/internal/application/services/manager"
 	"drone-deploy/internal/infrastucture/docker"
 
@@ -20,6 +21,11 @@ type Config struct {
 	Docker docker.Config      `mapstructure:"docker"`
 	Otlp   otlp_go.OtlpConfig `mapstructure:"otlp"`
 	Deploy DeployConfig       `mapstructure:"deploy"`
+	Server ServerConfig       `mapstructure:"server"`
+}
+
+type ServerConfig struct {
+	Http httpserver.Config `mapstructure:"http"`
 }
 
 type DeployConfig struct {
@@ -87,6 +93,7 @@ func setupEnv(viperInst *viper.Viper) {
 		"deploy.image":             "DEPLOY_IMAGE",
 		"deploy.ports":             "DEPLOY_PORTS",
 		"deploy.env":               "DEPLOY_ENV",
+		"server.http.address":      "HTTP_ADDRESS",
 	}
 
 	var bindErr error

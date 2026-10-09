@@ -1,0 +1,13 @@
+recursive: true
+force-file-write: true
+template: "testify"
+log-level: "info"
+pkgname: "mocks"
+packages:
+  drone-deploy/internal/application/services/manager:
+    config:
+      dir: "{{.InterfaceDir}}/mocks"
+      filename: "{{.SrcPackageName}}_mock.go"
+      structname: "{{.InterfaceName}}"
+    interfaces:
+      IDeployManager:

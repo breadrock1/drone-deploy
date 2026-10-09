@@ -2,6 +2,9 @@
 host = "unix:///var/run/docker.sock"
 timeout = "100s"
 
+[server.http]
+address = ":8080"
+
 [docker.registry]
 host = "dev.sova.local:5000"
 username = "sova"

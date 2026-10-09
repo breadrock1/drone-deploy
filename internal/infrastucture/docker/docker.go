@@ -82,6 +82,35 @@ func (c *Client) PullImage(ctx kernel.Ctx, imageTag kernel.ImageTag) error {
 	return nil
 }
 
+func (c *Client) GetImages(ctx kernel.Ctx) ([]kernel.ImageSummary, error) {
+	imageList, err := c.client.ImageList(ctx, image.ListOptions{All: true})
+	if err != nil {
+		return nil, fmt.Errorf("failed to load images list: %w", err)
+	}
+
+	return imageList, nil
+}
+
+func (c *Client) ListContainers(ctx kernel.Ctx) ([]manager.ContainerInfo, error) {
+	containerList, err := c.client.ContainerList(ctx, container.ListOptions{All: true})
+	if err != nil {
+		return nil, fmt.Errorf("failed to load containers list: %w", err)
+	}
+
+	containerInfo := IntoContainerInfo(containerList)
+
+	return containerInfo, nil
+}
+
+func (c *Client) RestartContainer(ctx kernel.Ctx, containerID kernel.ContainerID) error {
+	err := c.client.ContainerRestart(ctx, containerID, container.StopOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to restart container: %w", err)
+	}
+
+	return nil
+}
+
 func (c *Client) GetContainers(ctx kernel.Ctx, service kernel.ServiceName) ([]manager.ContainerInfo, error) {
 	serviceNameLabel := fmt.Sprintf("%s=%s", ImageNameLabel, service)
 	listOptions := container.ListOptions{
