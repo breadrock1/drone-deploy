@@ -1,0 +1,218 @@
+definitions:
+  form.AddImageForm:
+    properties:
+      tag:
+        example: dev.sova.local:5000/some-app:1.0.0
+        type: string
+    type: object
+  form.BadRequestError:
+    properties:
+      message:
+        example: Bad Request message
+        type: string
+      status:
+        example: 400
+        type: integer
+    type: object
+  form.ContainerSchema:
+    properties:
+      container_id:
+        type: string
+      container_name:
+        type: string
+      image_id:
+        type: string
+      image_tag:
+        type: string
+    type: object
+  form.DeployForm:
+    properties:
+      container:
+        type: string
+      image:
+        type: string
+      project:
+        type: string
+      service:
+        type: string
+    type: object
+  form.ImageSchema:
+    properties:
+      containers:
+        type: integer
+      created:
+        type: integer
+      id:
+        type: string
+      repo_tags:
+        items:
+          type: string
+        type: array
+      size:
+        type: integer
+    type: object
+  form.InternalServerError:
+    properties:
+      message:
+        example: Internal server error message
+        type: string
+      status:
+        example: 500
+        type: integer
+    type: object
+  form.Success:
+    properties:
+      message:
+        example: Done
+        type: string
+      status:
+        example: 200
+        type: integer
+    type: object
+info:
+  contact: {}
+  description: deploy-server provides HTTP API to manage docker images, containers
+    and release deploys of drone-deploy service.
+  title: deploy-server
+  version: 0.0.1
+paths:
+  /api/v1/containers:
+    get:
+      description: Load containers list
+      operationId: get-containers
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Loaded containers info
+          schema:
+            items:
+              $ref: '#/definitions/form.ContainerSchema'
+            type: array
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/form.InternalServerError'
+      summary: Load containers list
+      tags:
+      - containers
+  /api/v1/containers/{container_id}/restart:
+    post:
+      consumes:
+      - application/json
+      description: Restart container by id
+      operationId: restart-container
+      parameters:
+      - description: Container ID to restart
+        in: path
+        name: container_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Ok
+          schema:
+            $ref: '#/definitions/form.Success'
+        "400":
+          description: Bad Request error
+          schema:
+            $ref: '#/definitions/form.BadRequestError'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/form.InternalServerError'
+      summary: Restart container
+      tags:
+      - containers
+  /api/v1/images:
+    get:
+      description: Load docker images list
+      operationId: get-images
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Loaded images info
+          schema:
+            items:
+              $ref: '#/definitions/form.ImageSchema'
+            type: array
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/form.InternalServerError'
+      summary: Load docker images list
+      tags:
+      - images
+    post:
+      consumes:
+      - application/json
+      description: Pull new docker image from registry
+      operationId: add-image
+      parameters:
+      - description: Image tag to pull
+        in: body
+        name: jsonQuery
+        required: true
+        schema:
+          $ref: '#/definitions/form.AddImageForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Ok
+          schema:
+            $ref: '#/definitions/form.Success'
+        "400":
+          description: Bad Request error
+          schema:
+            $ref: '#/definitions/form.BadRequestError'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/form.InternalServerError'
+      summary: Add docker image
+      tags:
+      - images
+  /api/v1/release:
+    post:
+      consumes:
+      - application/json
+      description: Pull new image, rollout compose service containers and rollback
+        on failure
+      operationId: release-deploy
+      parameters:
+      - description: Deploy params
+        in: body
+        name: jsonQuery
+        required: true
+        schema:
+          $ref: '#/definitions/form.DeployForm'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Ok
+          schema:
+            $ref: '#/definitions/form.Success'
+        "400":
+          description: Bad Request error
+          schema:
+            $ref: '#/definitions/form.BadRequestError'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/form.InternalServerError'
+      summary: Release deploy new docker image
+      tags:
+      - deploy
+swagger: "2.0"
+tags:
+- description: APIs to manage docker images
+  name: images
+- description: APIs to manage containers
+  name: containers
+- description: Release deploy API
+  name: deploy

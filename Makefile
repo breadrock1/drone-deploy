@@ -1,0 +1,26 @@
+DRONE_BIN_FILE_PATH := ./bin/drone-deploy
+DEPLOY_SERVER_BIN_FILE_PATH := ./bin/deploy-server
+
+SWAG_CMD := swag
+MOCKERY_CMD := mockery
+
+build:
+	go build -o $(DRONE_BIN_FILE_PATH) ./cmd/drone-deploy
+	go build -o $(DEPLOY_SERVER_BIN_FILE_PATH) ./cmd/deploy-server
+
+run: build
+	$(DRONE_BIN_FILE_PATH)
+
+swagger:
+	$(SWAG_CMD) init -g deploy-server/httpserver/httpserver.go -o docs/swagger -d ./cmd --parseDependency --parseInternal
+
+mockery:
+	$(MOCKERY_CMD) --config .mockery.yml
+
+test:
+	go test -race ./...
+
+unit-tests:
+	go test -v ./internal/...
+
+.PHONY: build run swagger mockery test unit-tests
