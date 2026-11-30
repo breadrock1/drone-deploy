@@ -15,7 +15,7 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
-        "/api/v1/containers": {
+        "/api/v1/instances/{instance_id}/containers": {
             "get": {
                 "description": "Load containers list",
                 "produces": [
@@ -26,6 +26,15 @@ const docTemplate = `{
                 ],
                 "summary": "Load containers list",
                 "operationId": "get-containers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Docker instance id",
+                        "name": "instance_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "Loaded containers info",
@@ -45,7 +54,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/containers/{container_id}/restart": {
+        "/api/v1/instances/{instance_id}/containers/{container_id}/restart": {
             "post": {
                 "description": "Restart container by id",
                 "consumes": [
@@ -60,6 +69,13 @@ const docTemplate = `{
                 "summary": "Restart container",
                 "operationId": "restart-container",
                 "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Docker instance id",
+                        "name": "instance_id",
+                        "in": "path",
+                        "required": true
+                    },
                     {
                         "type": "string",
                         "description": "Container ID to restart",
@@ -90,7 +106,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/images": {
+        "/api/v1/instances/{instance_id}/images": {
             "get": {
                 "description": "Load docker images list",
                 "produces": [
@@ -101,6 +117,15 @@ const docTemplate = `{
                 ],
                 "summary": "Load docker images list",
                 "operationId": "get-images",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Docker instance id",
+                        "name": "instance_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "Loaded images info",
@@ -118,7 +143,9 @@ const docTemplate = `{
                         }
                     }
                 }
-            },
+            }
+        },
+        "/api/v1/instances/{instance_id}/images/add": {
             "post": {
                 "description": "Pull new docker image from registry",
                 "consumes": [
@@ -133,6 +160,13 @@ const docTemplate = `{
                 "summary": "Add docker image",
                 "operationId": "add-image",
                 "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Docker instance id",
+                        "name": "instance_id",
+                        "in": "path",
+                        "required": true
+                    },
                     {
                         "description": "Image tag to pull",
                         "name": "jsonQuery",
@@ -165,7 +199,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/v1/release": {
+        "/api/v1/instances/{instance_id}/release": {
             "post": {
                 "description": "Pull new image, rollout compose service containers and rollback on failure",
                 "consumes": [
@@ -180,6 +214,13 @@ const docTemplate = `{
                 "summary": "Release deploy new docker image",
                 "operationId": "release-deploy",
                 "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Docker instance id",
+                        "name": "instance_id",
+                        "in": "path",
+                        "required": true
+                    },
                     {
                         "description": "Deploy params",
                         "name": "jsonQuery",

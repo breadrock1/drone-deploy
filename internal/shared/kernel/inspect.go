@@ -34,24 +34,64 @@ func FromContainerInspect(inspect container.InspectResponse) ContainerDetails {
 			Type:     mountItem.Type,
 			Source:   mountItem.Source,
 			Target:   mountItem.Destination,
-			ReadOnly: mountItem.RW,
+			ReadOnly: !mountItem.RW, // MountPoint.RW means "mounted read-write"
 		}
 	}
 
+	// A live daemon always populates these, but a partial response must not
+	// crash the rollover. inspect.ID/HostConfig/State are promoted from the
+	// embedded *ContainerJSONBase, so the base pointer itself must be checked
+	// first — any such access dereferences it.
+	var (
+		containerID   ContainerID
+		containerName ContainerName
+		imageTag      ImageTag
+		networkMode   container.NetworkMode
+		status        string
+	)
+	if inspect.ContainerJSONBase != nil {
+		containerID = inspect.ContainerJSONBase.ID
+		containerName = inspect.ContainerJSONBase.Name
+		imageTag = inspect.ContainerJSONBase.Image
+		status = inspectStateStatus(inspect.State)
+		if inspect.HostConfig != nil {
+			networkMode = inspect.HostConfig.NetworkMode
+		}
+	}
+
+	var (
+		networks     map[string]*network.EndpointSettings
+		portBindings nat.PortMap
+	)
+	if inspect.NetworkSettings != nil {
+		networks = inspect.NetworkSettings.Networks
+		portBindings = inspect.NetworkSettings.Ports
+	}
+
 	settings := ContainerDetails{
-		ContainerID:   inspect.ID,
-		ContainerName: inspect.Name,
-		ImageTag:      inspect.Image,
-		Command:       inspect.Config.Cmd,
-		Entrypoint:    inspect.Config.Entrypoint,
-		EnvVars:       inspect.Config.Env,
-		Labels:        inspect.Config.Labels,
-		NetworkMode:   inspect.HostConfig.NetworkMode,
-		Networks:      inspect.NetworkSettings.Networks,
-		PortBindings:  inspect.NetworkSettings.Ports,
-		Status:        inspect.State.Status,
+		ContainerID:   containerID,
+		ContainerName: containerName,
+		ImageTag:      imageTag,
+		NetworkMode:   networkMode,
+		Networks:      networks,
+		Status:        status,
+		PortBindings:  portBindings,
 		Mounts:        mounts,
 	}
 
+	if inspect.Config != nil {
+		settings.Command = inspect.Config.Cmd
+		settings.Entrypoint = inspect.Config.Entrypoint
+		settings.EnvVars = inspect.Config.Env
+		settings.Labels = inspect.Config.Labels
+	}
+
 	return settings
+}
+
+func inspectStateStatus(state *container.State) string {
+	if state == nil {
+		return ""
+	}
+	return state.Status
 }

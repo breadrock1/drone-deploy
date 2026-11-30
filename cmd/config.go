@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"strings"
 
-	"drone-deploy/cmd/deploy-server/httpserver"
 	"drone-deploy/internal/application/services/manager"
 	"drone-deploy/internal/infrastucture/docker"
 
@@ -18,21 +17,41 @@ const (
 )
 
 type Config struct {
-	Docker docker.Config      `mapstructure:"docker"`
+	Docker DockerConfig       `mapstructure:"docker"`
 	Otlp   otlp_go.OtlpConfig `mapstructure:"otlp"`
 	Deploy DeployConfig       `mapstructure:"deploy"`
 	Server ServerConfig       `mapstructure:"server"`
 }
 
+// DockerConfig — список экземпляров docker-демонов.
+type DockerConfig struct {
+	Instances []InstanceConfig `mapstructure:"instances"`
+}
+
+// InstanceConfig — один экземпляр docker-демона: id для выбора из пула плюс
+// настройки клиента (host/timeout/registry/healthcheck).
+type InstanceConfig struct {
+	ID            string `mapstructure:"id"`
+	docker.Config `mapstructure:",squash"`
+}
+
 type ServerConfig struct {
-	Http httpserver.Config `mapstructure:"http"`
+	Http ServerHTTPConfig `mapstructure:"http"`
+}
+
+// ServerHTTPConfig describes the HTTP server listen address. It mirrors
+// cmd/deploy-server/httpserver.Config but is defined locally so that the cmd
+// package does not depend on the (deploy-server) httpserver package.
+type ServerHTTPConfig struct {
+	Address string `mapstructure:"address"`
 }
 
 type DeployConfig struct {
-	Project   string `mapstructure:"project"`
-	Service   string `mapstructure:"service"`
-	Container string `mapstructure:"container"`
-	Image     string `mapstructure:"image"`
+	Project    string `mapstructure:"project"`
+	Service    string `mapstructure:"service"`
+	Container  string `mapstructure:"container"`
+	Image      string `mapstructure:"image"`
+	InstanceID string `mapstructure:"instance_id"` // CLI: дефолт, перекрывается флагом
 }
 
 func (d *DeployConfig) ToDockerParams() manager.DeployParams {
@@ -82,18 +101,17 @@ func setupEnv(viperInst *viper.Viper) {
 
 	//nolint
 	envMappings := map[string]string{
-		"docker.host":              "DOCKER_HOST",
-		"docker.timeout":           "DOCKER_TIMEOUT",
-		"docker.registry.host":     "DOCKER_REGISTRY_HOST",
-		"docker.registry.username": "DOCKER_REGISTRY_USERNAME",
-		"docker.registry.password": "DOCKER_REGISTRY_PASSWORD",
-		"deploy.project":           "DEPLOY_PROJECT",
-		"deploy.service":           "DEPLOY_SERVICE",
-		"deploy.container":         "DEPLOY_CONTAINER",
-		"deploy.image":             "DEPLOY_IMAGE",
-		"deploy.ports":             "DEPLOY_PORTS",
-		"deploy.env":               "DEPLOY_ENV",
-		"server.http.address":      "HTTP_ADDRESS",
+		// docker.instances.0.* — НЕ биндим: viper не применяет override по
+		// числовому ключу массива (docker.instances.0.host). Демоны конфигурируются
+		// только из файла (см. ruling в отчёте Task 4).
+		"deploy.project":      "DEPLOY_PROJECT",
+		"deploy.service":      "DEPLOY_SERVICE",
+		"deploy.container":    "DEPLOY_CONTAINER",
+		"deploy.image":        "DEPLOY_IMAGE",
+		"deploy.ports":        "DEPLOY_PORTS",
+		"deploy.env":          "DEPLOY_ENV",
+		"deploy.instance_id":  "INSTANCE_ID",
+		"server.http.address": "HTTP_ADDRESS",
 	}
 
 	var bindErr error

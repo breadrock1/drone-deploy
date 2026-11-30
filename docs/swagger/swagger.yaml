@@ -76,10 +76,16 @@ info:
   title: deploy-server
   version: 0.0.1
 paths:
-  /api/v1/containers:
+  /api/v1/instances/{instance_id}/containers:
     get:
       description: Load containers list
       operationId: get-containers
+      parameters:
+      - description: Docker instance id
+        in: path
+        name: instance_id
+        required: true
+        type: string
       produces:
       - application/json
       responses:
@@ -96,13 +102,18 @@ paths:
       summary: Load containers list
       tags:
       - containers
-  /api/v1/containers/{container_id}/restart:
+  /api/v1/instances/{instance_id}/containers/{container_id}/restart:
     post:
       consumes:
       - application/json
       description: Restart container by id
       operationId: restart-container
       parameters:
+      - description: Docker instance id
+        in: path
+        name: instance_id
+        required: true
+        type: string
       - description: Container ID to restart
         in: path
         name: container_id
@@ -126,10 +137,16 @@ paths:
       summary: Restart container
       tags:
       - containers
-  /api/v1/images:
+  /api/v1/instances/{instance_id}/images:
     get:
       description: Load docker images list
       operationId: get-images
+      parameters:
+      - description: Docker instance id
+        in: path
+        name: instance_id
+        required: true
+        type: string
       produces:
       - application/json
       responses:
@@ -146,12 +163,18 @@ paths:
       summary: Load docker images list
       tags:
       - images
+  /api/v1/instances/{instance_id}/images/add:
     post:
       consumes:
       - application/json
       description: Pull new docker image from registry
       operationId: add-image
       parameters:
+      - description: Docker instance id
+        in: path
+        name: instance_id
+        required: true
+        type: string
       - description: Image tag to pull
         in: body
         name: jsonQuery
@@ -176,7 +199,7 @@ paths:
       summary: Add docker image
       tags:
       - images
-  /api/v1/release:
+  /api/v1/instances/{instance_id}/release:
     post:
       consumes:
       - application/json
@@ -184,6 +207,11 @@ paths:
         on failure
       operationId: release-deploy
       parameters:
+      - description: Docker instance id
+        in: path
+        name: instance_id
+        required: true
+        type: string
       - description: Deploy params
         in: body
         name: jsonQuery

@@ -20,11 +20,12 @@ func (s *Server) CreateDeployGroup(group fiber.Router) {
 // @Tags deploy
 // @Accept  json
 // @Produce json
+// @Param instance_id path string true "Docker instance id"
 // @Param jsonQuery body form.DeployForm true "Deploy params"
 // @Success 200 {object} form.Success "Ok"
 // @Failure	400 {object} form.BadRequestError "Bad Request error"
 // @Failure	500 {object} form.InternalServerError "Internal server error"
-// @Router /api/v1/release [post]
+// @Router /api/v1/instances/{instance_id}/release [post]
 func (s *Server) ReleaseDeploy(eCtx *fiber.Ctx) error {
 	ctx := eCtx.UserContext()
 
@@ -45,8 +46,17 @@ func (s *Server) ReleaseDeploy(eCtx *fiber.Ctx) error {
 		attribute.String("image", deployForm.Image),
 	)
 
+	instanceID, err := ExtractInstanceIDParameter(eCtx)
+	if err != nil {
+		span.SetStatus(codes.Error, err.Error())
+		span.RecordError(err)
+		return eCtx.Status(fiber.StatusBadRequest).SendString(err.Error())
+	}
+
+	span.SetAttributes(attribute.String("instance_id", instanceID))
+
 	deployParams := deployForm.ToDeployParams()
-	if err := s.deploy.ReleaseDeploy(ctx, deployParams); err != nil {
+	if err := s.deploy.ReleaseDeploy(ctx, instanceID, deployParams); err != nil {
 		span.SetStatus(codes.Error, err.Error())
 		span.RecordError(err)
 		return eCtx.Status(fiber.StatusInternalServerError).SendString(err.Error())

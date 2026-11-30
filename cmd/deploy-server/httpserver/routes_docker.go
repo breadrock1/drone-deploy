@@ -22,15 +22,23 @@ func (s *Server) CreateDockerGroup(group fiber.Router) {
 // @ID get-images
 // @Tags images
 // @Produce  json
+// @Param instance_id path string true "Docker instance id"
 // @Success 200 {object} []form.ImageSchema "Loaded images info"
 // @Failure	500 {object} form.InternalServerError "Internal server error"
-// @Router /api/v1/images [get]
+// @Router /api/v1/instances/{instance_id}/images [get]
 func (s *Server) GetImages(eCtx *fiber.Ctx) error {
 	ctx := eCtx.UserContext()
 
 	span := trace.SpanFromContext(ctx)
 
-	images, err := s.deploy.GetImages(ctx)
+	instanceID, err := ExtractInstanceIDParameter(eCtx)
+	if err != nil {
+		span.SetStatus(codes.Error, err.Error())
+		span.RecordError(err)
+		return eCtx.Status(fiber.StatusBadRequest).SendString(err.Error())
+	}
+
+	images, err := s.docker.GetImages(ctx, instanceID)
 	if err != nil {
 		span.SetStatus(codes.Error, err.Error())
 		span.RecordError(err)
@@ -52,15 +60,23 @@ func (s *Server) GetImages(eCtx *fiber.Ctx) error {
 // @Tags images
 // @Accept  json
 // @Produce json
+// @Param instance_id path string true "Docker instance id"
 // @Param jsonQuery body form.AddImageForm true "Image tag to pull"
 // @Success 200 {object} form.Success "Ok"
 // @Failure	400 {object} form.BadRequestError "Bad Request error"
 // @Failure	500 {object} form.InternalServerError "Internal server error"
-// @Router /api/v1/images [post]
+// @Router /api/v1/instances/{instance_id}/images/add [post]
 func (s *Server) AddImage(eCtx *fiber.Ctx) error {
 	ctx := eCtx.UserContext()
 
 	span := trace.SpanFromContext(ctx)
+
+	instanceID, err := ExtractInstanceIDParameter(eCtx)
+	if err != nil {
+		span.SetStatus(codes.Error, err.Error())
+		span.RecordError(err)
+		return eCtx.Status(fiber.StatusBadRequest).SendString(err.Error())
+	}
 
 	imageForm, err := ExtractAddImageForm(eCtx)
 	if err != nil {
@@ -71,7 +87,7 @@ func (s *Server) AddImage(eCtx *fiber.Ctx) error {
 
 	span.SetAttributes(attribute.String("image_tag", imageForm.Tag))
 
-	if err := s.deploy.AddImage(ctx, imageForm.Tag); err != nil {
+	if err := s.docker.AddImage(ctx, instanceID, imageForm.Tag); err != nil {
 		span.SetStatus(codes.Error, err.Error())
 		span.RecordError(err)
 		return eCtx.Status(fiber.StatusInternalServerError).SendString(err.Error())
@@ -86,15 +102,23 @@ func (s *Server) AddImage(eCtx *fiber.Ctx) error {
 // @ID get-containers
 // @Tags containers
 // @Produce  json
+// @Param instance_id path string true "Docker instance id"
 // @Success 200 {object} []form.ContainerSchema "Loaded containers info"
 // @Failure	500 {object} form.InternalServerError "Internal server error"
-// @Router /api/v1/containers [get]
+// @Router /api/v1/instances/{instance_id}/containers [get]
 func (s *Server) GetContainers(eCtx *fiber.Ctx) error {
 	ctx := eCtx.UserContext()
 
 	span := trace.SpanFromContext(ctx)
 
-	containers, err := s.deploy.GetContainers(ctx)
+	instanceID, err := ExtractInstanceIDParameter(eCtx)
+	if err != nil {
+		span.SetStatus(codes.Error, err.Error())
+		span.RecordError(err)
+		return eCtx.Status(fiber.StatusBadRequest).SendString(err.Error())
+	}
+
+	containers, err := s.docker.GetContainers(ctx, instanceID)
 	if err != nil {
 		span.SetStatus(codes.Error, err.Error())
 		span.RecordError(err)
@@ -116,15 +140,23 @@ func (s *Server) GetContainers(eCtx *fiber.Ctx) error {
 // @Tags containers
 // @Accept  json
 // @Produce json
+// @Param instance_id path string true "Docker instance id"
 // @Param container_id path string true "Container ID to restart"
 // @Success 200 {object} form.Success "Ok"
 // @Failure	400 {object} form.BadRequestError "Bad Request error"
 // @Failure	500 {object} form.InternalServerError "Internal server error"
-// @Router /api/v1/containers/{container_id}/restart [post]
+// @Router /api/v1/instances/{instance_id}/containers/{container_id}/restart [post]
 func (s *Server) RestartContainer(eCtx *fiber.Ctx) error {
 	ctx := eCtx.UserContext()
 
 	span := trace.SpanFromContext(ctx)
+
+	instanceID, err := ExtractInstanceIDParameter(eCtx)
+	if err != nil {
+		span.SetStatus(codes.Error, err.Error())
+		span.RecordError(err)
+		return eCtx.Status(fiber.StatusBadRequest).SendString(err.Error())
+	}
 
 	containerID, err := ExtractContainerIDParameter(eCtx)
 	if err != nil {
@@ -135,7 +167,7 @@ func (s *Server) RestartContainer(eCtx *fiber.Ctx) error {
 
 	span.SetAttributes(attribute.String("container_id", containerID))
 
-	if err := s.deploy.RestartContainer(ctx, containerID); err != nil {
+	if err := s.docker.RestartContainer(ctx, instanceID, containerID); err != nil {
 		span.SetStatus(codes.Error, err.Error())
 		span.RecordError(err)
 		return eCtx.Status(fiber.StatusInternalServerError).SendString(err.Error())

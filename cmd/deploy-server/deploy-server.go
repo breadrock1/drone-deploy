@@ -14,7 +14,6 @@ import (
 	"drone-deploy/cmd"
 	"drone-deploy/cmd/deploy-server/httpserver"
 	"drone-deploy/internal/application/usecase"
-	"drone-deploy/internal/infrastucture/docker"
 
 	_ "drone-deploy/docs/swagger"
 )
@@ -37,18 +36,19 @@ func main() {
 	logger := otlp_go.InitLocalLogger(servConfig.Otlp)
 	slog.SetDefault(logger)
 
-	client, err := docker.CreateClient(servConfig.Docker)
+	pool, err := cmd.BuildDockerPool(servConfig.Docker)
 	if err != nil {
-		slog.Error("failed to create docker client", slog.String("err", err.Error()))
+		slog.Error("failed to init docker instances", slog.String("err", err.Error()))
 		os.Exit(1)
 	}
+	defer pool.Close()
 
-	deployManager := usecase.NewDockerManager(client)
-	defer deployManager.CloseClient()
+	dockerManager := usecase.NewDockerManager(pool)
+	deployManager := usecase.NewDeployManager(pool)
 
-	httpServer := httpserver.SetupServer(servConfig.Otlp, deployManager)
+	httpServer := httpserver.SetupServer(servConfig.Otlp, dockerManager, deployManager)
 	go func() {
-		if err := httpServer.Start(servConfig.Server.Http); err != nil {
+		if err := httpServer.Start(httpserver.Config{Address: servConfig.Server.Http.Address}); err != nil {
 			slog.Error("http server start failed", slog.String("err", err.Error()))
 			os.Exit(1)
 		}

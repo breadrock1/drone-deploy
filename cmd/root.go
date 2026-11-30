@@ -33,6 +33,11 @@ var rootCmd = &cobra.Command{
 			slog.Error("application launching failed", slog.String("err", parseErr.Error()))
 			os.Exit(1)
 		}
+
+		// CLI flag takes priority over the deploy.instance_id from config/env.
+		if instanceID, err := cmd.Flags().GetString("instance-id"); err == nil && instanceID != "" {
+			serviceConfig.Deploy.InstanceID = instanceID
+		}
 	},
 }
 
@@ -49,4 +54,5 @@ func Execute() *Config {
 func init() {
 	flags := rootCmd.Flags()
 	flags.BoolP("dotenv", "d", false, "load environment vars using dotenv")
+	flags.StringP("instance-id", "i", "", "docker instance id to use for the deploy (overrides deploy.instance_id from config/env)")
 }

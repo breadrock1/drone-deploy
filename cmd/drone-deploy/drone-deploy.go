@@ -7,7 +7,7 @@ import (
 
 	"drone-deploy/cmd"
 	"drone-deploy/internal/application/usecase"
-	"drone-deploy/internal/infrastucture/docker"
+	"drone-deploy/internal/shared/kernel"
 
 	"github.com/breadrock1/otlp-go/otlp"
 )
@@ -18,73 +18,31 @@ func main() {
 	logger := otlp_go.InitLocalLogger(servConfig.Otlp)
 	slog.SetDefault(logger)
 
-	client, err := docker.CreateClient(servConfig.Docker)
+	pool, err := cmd.BuildDockerPool(servConfig.Docker)
 	if err != nil {
-		slog.Error("failed to create docker client", slog.String("err", err.Error()))
+		slog.Error("failed to init docker instances", slog.String("err", err.Error()))
 		os.Exit(1)
 	}
-
-	deployManager := usecase.NewDeployManager(client)
-	defer deployManager.CloseClient()
+	defer pool.Close()
 
 	ctx := context.Background()
+	instanceID := kernel.InstanceID(servConfig.Deploy.InstanceID)
 	params := servConfig.Deploy.ToDockerParams()
 
-	details, err := deployManager.GetServiceContainersInfo(ctx, params)
-	if err != nil {
-		slog.Error("failed to get container details",
-			slog.String("project", params.Project),
+	deployManager := usecase.NewDeployManager(pool)
+	if err := deployManager.ReleaseDeploy(ctx, instanceID, params); err != nil {
+		slog.Error("release deploy failed",
+			slog.String("instance", string(instanceID)),
 			slog.String("service", params.Service),
 			slog.String("image", params.Image),
 			slog.String("err", err.Error()),
 		)
-
 		return
 	}
 
-	slog.Info("start rolling update containers based on image",
-		slog.String("project", params.Project),
+	slog.Info("release deploy finished successfully",
+		slog.String("instance", string(instanceID)),
 		slog.String("service", params.Service),
 		slog.String("image", params.Image),
 	)
-
-	err = deployManager.Deploy(ctx, params, details)
-	if err == nil {
-		slog.Info("deploy has been finished successfully")
-		return
-	}
-
-	slog.Warn("rolling update containers failed",
-		slog.String("project", params.Project),
-		slog.String("service", params.Service),
-		slog.String("image", params.Image),
-		slog.String("err", err.Error()),
-	)
-
-	rollbackParams := deployManager.BuildRollbackParams(params, details)
-	details, err = deployManager.GetServiceContainersInfo(ctx, params)
-	if err != nil {
-		slog.Error("failed to get container details",
-			slog.String("project", params.Project),
-			slog.String("service", params.Service),
-			slog.String("image", params.Image),
-			slog.String("err", err.Error()),
-		)
-	}
-
-	slog.Info("starting rollback",
-		slog.String("project", params.Project),
-		slog.String("service", params.Service),
-		slog.String("image", params.Image),
-	)
-
-	err = deployManager.Rollback(ctx, rollbackParams, details)
-	if err != nil {
-		slog.Error("failed to rollback container based on image",
-			slog.String("project", rollbackParams.Project),
-			slog.String("service", rollbackParams.Service),
-			slog.String("image", rollbackParams.Image),
-			slog.String("err", err.Error()),
-		)
-	}
 }

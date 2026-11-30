@@ -2,6 +2,7 @@ package docker
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -67,15 +68,41 @@ func (c *Client) PullImage(ctx kernel.Ctx, imageTag kernel.ImageTag) error {
 
 	dec := json.NewDecoder(reader)
 	for {
-		var msg map[string]interface{}
+		var msg map[string]any
 		if err := dec.Decode(&msg); err == io.EOF {
 			break
 		} else if err != nil {
-			return err
+			return fmt.Errorf("failed to decode image pull response: %w", err)
+		}
+
+		// A failed pull (e.g. manifest not found) is reported by the daemon
+		// inside the stream as a regular message with an "error" field rather
+		// than as an HTTP error status — surface it instead of reporting the
+		// pull as successful.
+		if errMsg := pullStreamError(msg); errMsg != nil {
+			return fmt.Errorf("failed to pull image: %w", errMsg)
 		}
 
 		if status, ok := msg["status"]; ok {
 			fmt.Printf("pull status: %v", status)
+		}
+	}
+
+	return nil
+}
+
+// pullStreamError extracts an error message from a docker pull stream message,
+// or returns nil when the message does not describe a failure.
+func pullStreamError(msg map[string]any) error {
+	if rawErr, ok := msg["error"]; ok {
+		if errText, ok := rawErr.(string); ok && errText != "" {
+			return errors.New(errText)
+		}
+	}
+
+	if detail, ok := msg["errorDetail"].(map[string]any); ok {
+		if errText, ok := detail["message"].(string); ok && errText != "" {
+			return errors.New(errText)
 		}
 	}
 
@@ -141,7 +168,8 @@ func (c *Client) GetDetails(ctx kernel.Ctx, containerID kernel.ContainerID) (ker
 }
 
 func (c *Client) StopContainer(ctx kernel.Ctx, containerID kernel.ContainerID) error {
-	timeout := int(c.config.Timeout.Milliseconds())
+	// The docker stop API takes the timeout in seconds (see container.StopOptions).
+	timeout := int(c.config.Timeout.Seconds())
 	stopOptions := container.StopOptions{
 		Timeout: &timeout,
 	}

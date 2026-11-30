@@ -17,6 +17,15 @@ func ExtractContainerIDParameter(eCtx *fiber.Ctx) (string, error) {
 	return containerID, nil
 }
 
+func ExtractInstanceIDParameter(eCtx *fiber.Ctx) (string, error) {
+	instanceID := eCtx.Params("instance_id")
+	if instanceID == "" {
+		return "", fmt.Errorf("instance_id parameter is required")
+	}
+
+	return instanceID, nil
+}
+
 func ExtractAddImageForm(eCtx *fiber.Ctx) (*form.AddImageForm, error) {
 	var jsonForm form.AddImageForm
 	if err := eCtx.BodyParser(&jsonForm); err != nil {

@@ -1,19 +1,25 @@
-[docker]
+[[docker.instances]]
+id = "main"
 host = "unix:///var/run/docker.sock"
 timeout = "100s"
 
 [server.http]
 address = ":8080"
 
-[docker.registry]
+[docker.instances.registry]
 host = "dev.sova.local:5000"
 username = "sova"
 password = "12345678"
+
+[docker.instances.healthcheck]
+start_retry = 5
+retry_delay = "5s"
 
 [deploy]
 project = ""
 service = ""
 container = ""
 image = ""
+instance_id = ""
 ports = []
 env = []

@@ -41,11 +41,13 @@ const (
 type Server struct {
 	tracer trace.Tracer
 
-	deploy *usecase.DockerManager
+	docker *usecase.DockerManager
+	deploy *usecase.DeployManager
+
 	Server *fiber.App
 }
 
-func SetupServer(otlpConfig otlp_go.OtlpConfig, deploy *usecase.DockerManager) *Server {
+func SetupServer(otlpConfig otlp_go.OtlpConfig, docker *usecase.DockerManager, deploy *usecase.DeployManager) *Server {
 	tracer, err := otlp_go.InitTracer(otlpConfig)
 	if err != nil {
 		slog.Warn("failed to init tracer", slog.String("err", err.Error()))
@@ -53,6 +55,7 @@ func SetupServer(otlpConfig otlp_go.OtlpConfig, deploy *usecase.DockerManager) *
 
 	serverApp := &Server{
 		tracer: tracer,
+		docker: docker,
 		deploy: deploy,
 	}
 
@@ -73,8 +76,9 @@ func SetupServer(otlpConfig otlp_go.OtlpConfig, deploy *usecase.DockerManager) *
 	api.Get("/swagger/*", swagger.HandlerDefault)
 
 	v1Api := api.Group("/v1")
-	serverApp.CreateDockerGroup(v1Api)
-	serverApp.CreateDeployGroup(v1Api)
+	instances := v1Api.Group("/instances/:instance_id")
+	serverApp.CreateDockerGroup(instances)
+	serverApp.CreateDeployGroup(instances)
 
 	return serverApp
 }

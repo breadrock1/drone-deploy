@@ -9,3 +9,5 @@ type ContainerID = string
 type ContainerName = string
 
 type ServiceName = string
+
+type InstanceID = string
