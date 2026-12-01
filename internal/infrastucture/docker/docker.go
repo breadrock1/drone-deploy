@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"strings"
 	"time"
 
 	"drone-deploy/internal/application/services/manager"
@@ -25,12 +26,36 @@ type Client struct {
 	client *client.Client
 }
 
+// isTCPHost reports whether the docker host uses a network transport that can
+// carry TLS. Local transports (unix, npipe) must keep speaking plain HTTP.
+func isTCPHost(host string) bool {
+	scheme, _, ok := strings.Cut(host, "://")
+	if !ok {
+		return false
+	}
+
+	switch strings.ToLower(scheme) {
+	case "tcp", "https":
+		return true
+	default:
+		return false
+	}
+}
+
 func CreateClient(config Config) (*Client, error) {
-	cli, err := client.NewClientWithOpts(
+	opts := make([]client.Opt, 0, 4)
+	if isTCPHost(config.Host) {
+		// DOCKER_CERT_PATH / DOCKER_TLS_VERIFY are process-wide; apply them only
+		// to network transports so unix-socket instances are unaffected.
+		opts = append(opts, client.WithTLSClientConfigFromEnv())
+	}
+	opts = append(opts,
 		client.WithHost(config.Host),
 		client.WithTimeout(config.Timeout),
 		client.WithAPIVersionNegotiation(),
 	)
+
+	cli, err := client.NewClientWithOpts(opts...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create docker client: %w", err)
 	}

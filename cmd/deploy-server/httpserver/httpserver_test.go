@@ -2,7 +2,12 @@ package httpserver
 
 import (
 	"context"
+	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -67,5 +72,60 @@ func TestServer_Start_ListenError(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "failed to start server") {
 		t.Errorf("err = %v, want it to wrap the listen failure", err)
+	}
+}
+
+func TestSetupServer_ServesBookWhenPresent(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, indexHtmlFileName), []byte("BOOK"), 0o600); err != nil {
+		t.Fatalf("write index: %v", err)
+	}
+	prev := staticDirPath
+	staticDirPath = dir
+	t.Cleanup(func() { staticDirPath = prev })
+
+	srv := newTestServer(t)
+
+	resp, err := srv.Server.Test(httptest.NewRequest(http.MethodGet, "/", nil), -1)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	if string(body) != "BOOK" {
+		t.Fatalf("body = %q, want BOOK", body)
+	}
+
+	// Static must fall through to routes registered after it.
+	for _, path := range []string{"/health", "/metrics", "/api/swagger/index.html"} {
+		got, reqErr := srv.Server.Test(httptest.NewRequest(http.MethodGet, path, nil), -1)
+		if reqErr != nil {
+			t.Fatalf("%s request: %v", path, reqErr)
+		}
+		if got.StatusCode != http.StatusOK {
+			t.Fatalf("%s status = %d, want 200", path, got.StatusCode)
+		}
+	}
+}
+
+func TestSetupServer_FallsBackToHomeWithoutBook(t *testing.T) {
+	prev := staticDirPath
+	staticDirPath = t.TempDir()
+	t.Cleanup(func() { staticDirPath = prev })
+
+	srv := newTestServer(t)
+
+	resp, err := srv.Server.Test(httptest.NewRequest(http.MethodGet, "/", nil), -1)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	if string(body) != "deploy-server is running" {
+		t.Fatalf("body = %q, want the plain status string", body)
 	}
 }

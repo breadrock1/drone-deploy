@@ -25,4 +25,7 @@ test:
 unit-tests:
 	go test -v ./internal/...
 
-.PHONY: build run swagger mockery test unit-tests
+gen-docs:
+	mdbook build docs/book
+
+.PHONY: build run swagger mockery test unit-tests gen-docs

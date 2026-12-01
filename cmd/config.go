@@ -16,6 +16,8 @@ const (
 	serviceEnvPrefix = "PLUGIN"
 )
 
+// Config — корневая конфигурация: экземпляры docker-демонов, телеметрия,
+// параметры деплоя по умолчанию и настройки HTTP-сервера.
 type Config struct {
 	Docker DockerConfig       `mapstructure:"docker"`
 	Otlp   otlp_go.OtlpConfig `mapstructure:"otlp"`
@@ -30,11 +32,18 @@ type DockerConfig struct {
 
 // InstanceConfig — один экземпляр docker-демона: id для выбора из пула плюс
 // настройки клиента (host/timeout/registry/healthcheck).
+//
+// host принимает unix://, tcp:// или https://. TLS для tcp/https включается
+// переменными окружения DOCKER_CERT_PATH (ca.pem, cert.pem, key.pem) и
+// DOCKER_TLS_VERIFY; они общие для процесса, поэтому все tcp-инстансы делят
+// одну identity. Сами instances настраиваются только в TOML: viper не умеет
+// переопределять элементы массива через env.
 type InstanceConfig struct {
 	ID            string `mapstructure:"id"`
 	docker.Config `mapstructure:",squash"`
 }
 
+// ServerConfig — настройки HTTP-сервера deploy-server.
 type ServerConfig struct {
 	Http ServerHTTPConfig `mapstructure:"http"`
 }
@@ -46,6 +55,8 @@ type ServerHTTPConfig struct {
 	Address string `mapstructure:"address"`
 }
 
+// DeployConfig — значения по умолчанию для Drone-плагина; instance_id
+// перекрывается флагом --instance-id.
 type DeployConfig struct {
 	Project    string `mapstructure:"project"`
 	Service    string `mapstructure:"service"`
@@ -108,8 +119,6 @@ func setupEnv(viperInst *viper.Viper) {
 		"deploy.service":      "DEPLOY_SERVICE",
 		"deploy.container":    "DEPLOY_CONTAINER",
 		"deploy.image":        "DEPLOY_IMAGE",
-		"deploy.ports":        "DEPLOY_PORTS",
-		"deploy.env":          "DEPLOY_ENV",
 		"deploy.instance_id":  "INSTANCE_ID",
 		"server.http.address": "HTTP_ADDRESS",
 	}

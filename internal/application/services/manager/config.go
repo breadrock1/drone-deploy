@@ -7,8 +7,9 @@ import (
 )
 
 type Config struct {
-	// Host socket address to docker
-	// ssh://user@host or unix:///var/run/docker.sock
+	// Host address of the docker daemon: unix:///var/run/docker.sock,
+	// tcp://host:2376 or https://host:2376. ssh:// is not supported by the
+	// client; use an SSH tunnel that exposes a local unix socket instead.
 	Host     string
 	Timeout  time.Duration
 	Registry RegistryConfig

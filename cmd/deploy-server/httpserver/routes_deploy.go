@@ -15,12 +15,12 @@ func (s *Server) CreateDeployGroup(group fiber.Router) {
 
 // ReleaseDeploy
 // @Summary Release deploy new docker image
-// @Description Pull new image, rollout compose service containers and rollback on failure
+// @Description Pulls the new image and rolls every container of the compose service over to it serially (remove, recreate, start, health-check). If any step fails, the service is rolled back to the previous image. Response semantics: 200 when the new image is fully rolled out; 200 also when the rollout failed but the rollback succeeded (the service runs the previous image again); 200 when the service matches zero containers and the pull succeeded (nothing to do); 500 when the container lookup fails or both rollout and rollback fail. service and image are required (400 otherwise).
 // @ID release-deploy
 // @Tags deploy
 // @Accept  json
 // @Produce json
-// @Param instance_id path string true "Docker instance id"
+// @Param instance_id path string true "Docker instance id" example(main)
 // @Param jsonQuery body form.DeployForm true "Deploy params"
 // @Success 200 {object} form.Success "Ok"
 // @Failure	400 {object} form.BadRequestError "Bad Request error"

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -605,5 +606,47 @@ func TestClient_CheckStatus_GetDetailsError(t *testing.T) {
 	err := c.CheckStatus(context.Background(), "c1")
 	if err == nil || !strings.Contains(err.Error(), "failed to get container details") {
 		t.Fatalf("err = %v, want wrapping of the inspect failure", err)
+	}
+}
+
+func TestIsTCPHost(t *testing.T) {
+	cases := []struct {
+		host string
+		want bool
+	}{
+		{"unix:///var/run/docker.sock", false},
+		{"npipe:////./pipe/docker_engine", false},
+		{"ssh://user@host", false},
+		{"tcp://127.0.0.1:2375", true},
+		{"tcp://docker.example.com:2376", true},
+		{"https://docker.example.com:2376", true},
+		{"TCP://127.0.0.1:2375", true},
+		{"", false},
+		{"docker.example.com:2376", false},
+	}
+	for _, tc := range cases {
+		if got := isTCPHost(tc.host); got != tc.want {
+			t.Errorf("isTCPHost(%q) = %v, want %v", tc.host, got, tc.want)
+		}
+	}
+}
+
+func TestCreateClient_UnixIgnoresEnvTLS(t *testing.T) {
+	t.Setenv("DOCKER_CERT_PATH", filepath.Join(t.TempDir(), "missing"))
+	t.Setenv("DOCKER_TLS_VERIFY", "1")
+
+	cli, err := CreateClient(Config{Host: "unix:///var/run/docker.sock", Timeout: time.Second})
+	if err != nil {
+		t.Fatalf("CreateClient(unix) must not read TLS env: %v", err)
+	}
+	cli.CloseClient()
+}
+
+func TestCreateClient_TCPUsesEnvTLS(t *testing.T) {
+	t.Setenv("DOCKER_CERT_PATH", filepath.Join(t.TempDir(), "missing"))
+	t.Setenv("DOCKER_TLS_VERIFY", "1")
+
+	if _, err := CreateClient(Config{Host: "tcp://127.0.0.1:2375", Timeout: time.Second}); err == nil {
+		t.Fatal("CreateClient(tcp) must fail when DOCKER_CERT_PATH points at missing certs")
 	}
 }

@@ -11,10 +11,10 @@ type AddImageForm struct {
 }
 
 type DeployForm struct {
-	Project   string `json:"project"`
-	Service   string `json:"service"`
-	Container string `json:"container"`
-	Image     string `json:"image"`
+	Project   string `json:"project" example:"shop"`
+	Service   string `json:"service" example:"web"`
+	Container string `json:"container" example:"app"`
+	Image     string `json:"image" example:"dev.sova.local:5000/shop-web:1.0.0"`
 }
 
 func (d *DeployForm) ToDeployParams() manager.DeployParams {
@@ -27,11 +27,11 @@ func (d *DeployForm) ToDeployParams() manager.DeployParams {
 }
 
 type ImageSchema struct {
-	ID         string   `json:"id"`
+	ID         string   `json:"id" example:"sha256:abc123"`
 	RepoTags   []string `json:"repo_tags"`
-	Size       int64    `json:"size"`
-	Created    int64    `json:"created"`
-	Containers int64    `json:"containers"`
+	Size       int64    `json:"size" example:"123456789"`
+	Created    int64    `json:"created" example:"1700000000"`
+	Containers int64    `json:"containers" example:"1"`
 }
 
 func ImageFromSummary(imageSummary image.Summary) ImageSchema {
@@ -45,10 +45,10 @@ func ImageFromSummary(imageSummary image.Summary) ImageSchema {
 }
 
 type ContainerSchema struct {
-	ContainerID   string `json:"container_id"`
-	ContainerName string `json:"container_name"`
-	ImageID       string `json:"image_id"`
-	ImageTag      string `json:"image_tag"`
+	ContainerID   string `json:"container_id" example:"3f2a1b"`
+	ContainerName string `json:"container_name" example:"/shop-web-1"`
+	ImageID       string `json:"image_id" example:"sha256:abc123"`
+	ImageTag      string `json:"image_tag" example:"dev.sova.local:5000/shop-web:1.0.0"`
 }
 
 func ContainerFromInfo(contInfo manager.ContainerInfo) ContainerSchema {

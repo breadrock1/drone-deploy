@@ -18,12 +18,13 @@ func (s *Server) CreateDockerGroup(group fiber.Router) {
 
 // GetImages
 // @Summary Load docker images list
-// @Description Load docker images list
+// @Description Lists every image known to the selected docker daemon, including dangling ones. Returns 400 when instance_id is missing and 500 when the daemon cannot be reached.
 // @ID get-images
 // @Tags images
 // @Produce  json
-// @Param instance_id path string true "Docker instance id"
+// @Param instance_id path string true "Docker instance id" example(main)
 // @Success 200 {object} []form.ImageSchema "Loaded images info"
+// @Failure	400 {object} form.BadRequestError "Missing or invalid path parameter"
 // @Failure	500 {object} form.InternalServerError "Internal server error"
 // @Router /api/v1/instances/{instance_id}/images [get]
 func (s *Server) GetImages(eCtx *fiber.Ctx) error {
@@ -55,12 +56,12 @@ func (s *Server) GetImages(eCtx *fiber.Ctx) error {
 
 // AddImage
 // @Summary Add docker image
-// @Description Pull new docker image from registry
+// @Description Pulls the given image tag from the configured registry and returns 200 when the pull completes. Missing tag or malformed JSON yields 400; a registry, authentication or manifest error from the daemon yields 500.
 // @ID add-image
 // @Tags images
 // @Accept  json
 // @Produce json
-// @Param instance_id path string true "Docker instance id"
+// @Param instance_id path string true "Docker instance id" example(main)
 // @Param jsonQuery body form.AddImageForm true "Image tag to pull"
 // @Success 200 {object} form.Success "Ok"
 // @Failure	400 {object} form.BadRequestError "Bad Request error"
@@ -98,12 +99,13 @@ func (s *Server) AddImage(eCtx *fiber.Ctx) error {
 
 // GetContainers
 // @Summary Load containers list
-// @Description Load containers list
+// @Description Lists all containers (running and stopped) on the selected docker daemon. Returns 400 when instance_id is missing and 500 when the daemon cannot be reached.
 // @ID get-containers
 // @Tags containers
 // @Produce  json
-// @Param instance_id path string true "Docker instance id"
+// @Param instance_id path string true "Docker instance id" example(main)
 // @Success 200 {object} []form.ContainerSchema "Loaded containers info"
+// @Failure	400 {object} form.BadRequestError "Missing or invalid path parameter"
 // @Failure	500 {object} form.InternalServerError "Internal server error"
 // @Router /api/v1/instances/{instance_id}/containers [get]
 func (s *Server) GetContainers(eCtx *fiber.Ctx) error {
@@ -135,13 +137,13 @@ func (s *Server) GetContainers(eCtx *fiber.Ctx) error {
 
 // RestartContainer
 // @Summary Restart container
-// @Description Restart container by id
+// @Description Restarts the container by id on the selected docker daemon. Missing path params yield 400; an unknown container or daemon error yields 500.
 // @ID restart-container
 // @Tags containers
 // @Accept  json
 // @Produce json
-// @Param instance_id path string true "Docker instance id"
-// @Param container_id path string true "Container ID to restart"
+// @Param instance_id path string true "Docker instance id" example(main)
+// @Param container_id path string true "Container ID to restart" example(3f2a1b)
 // @Success 200 {object} form.Success "Ok"
 // @Failure	400 {object} form.BadRequestError "Bad Request error"
 // @Failure	500 {object} form.InternalServerError "Internal server error"

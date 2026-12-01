@@ -1,3 +1,4 @@
+basePath: /
 definitions:
   form.AddImageForm:
     properties:
@@ -17,38 +18,50 @@ definitions:
   form.ContainerSchema:
     properties:
       container_id:
+        example: 3f2a1b
         type: string
       container_name:
+        example: /shop-web-1
         type: string
       image_id:
+        example: sha256:abc123
         type: string
       image_tag:
+        example: dev.sova.local:5000/shop-web:1.0.0
         type: string
     type: object
   form.DeployForm:
     properties:
       container:
+        example: app
         type: string
       image:
+        example: dev.sova.local:5000/shop-web:1.0.0
         type: string
       project:
+        example: shop
         type: string
       service:
+        example: web
         type: string
     type: object
   form.ImageSchema:
     properties:
       containers:
+        example: 1
         type: integer
       created:
+        example: 1700000000
         type: integer
       id:
+        example: sha256:abc123
         type: string
       repo_tags:
         items:
           type: string
         type: array
       size:
+        example: 123456789
         type: integer
     type: object
   form.InternalServerError:
@@ -71,17 +84,36 @@ definitions:
     type: object
 info:
   contact: {}
-  description: deploy-server provides HTTP API to manage docker images, containers
-    and release deploys of drone-deploy service.
+  description: HTTP API to manage docker images and containers and to release docker-compose
+    services. Business endpoints are scoped by docker instance id; the server can
+    also serve the built mdBook.
   title: deploy-server
-  version: 0.0.1
+  version: 1.0.0
 paths:
+  /:
+    get:
+      description: Returns a plain-text status string, or the built documentation
+        index when static/index.html exists.
+      operationId: home
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: deploy-server is running
+          schema:
+            type: string
+      summary: Home page
+      tags:
+      - system
   /api/v1/instances/{instance_id}/containers:
     get:
-      description: Load containers list
+      description: Lists all containers (running and stopped) on the selected docker
+        daemon. Returns 400 when instance_id is missing and 500 when the daemon cannot
+        be reached.
       operationId: get-containers
       parameters:
       - description: Docker instance id
+        example: main
         in: path
         name: instance_id
         required: true
@@ -95,6 +127,10 @@ paths:
             items:
               $ref: '#/definitions/form.ContainerSchema'
             type: array
+        "400":
+          description: Missing or invalid path parameter
+          schema:
+            $ref: '#/definitions/form.BadRequestError'
         "500":
           description: Internal server error
           schema:
@@ -106,15 +142,18 @@ paths:
     post:
       consumes:
       - application/json
-      description: Restart container by id
+      description: Restarts the container by id on the selected docker daemon. Missing
+        path params yield 400; an unknown container or daemon error yields 500.
       operationId: restart-container
       parameters:
       - description: Docker instance id
+        example: main
         in: path
         name: instance_id
         required: true
         type: string
       - description: Container ID to restart
+        example: 3f2a1b
         in: path
         name: container_id
         required: true
@@ -139,10 +178,13 @@ paths:
       - containers
   /api/v1/instances/{instance_id}/images:
     get:
-      description: Load docker images list
+      description: Lists every image known to the selected docker daemon, including
+        dangling ones. Returns 400 when instance_id is missing and 500 when the daemon
+        cannot be reached.
       operationId: get-images
       parameters:
       - description: Docker instance id
+        example: main
         in: path
         name: instance_id
         required: true
@@ -156,6 +198,10 @@ paths:
             items:
               $ref: '#/definitions/form.ImageSchema'
             type: array
+        "400":
+          description: Missing or invalid path parameter
+          schema:
+            $ref: '#/definitions/form.BadRequestError'
         "500":
           description: Internal server error
           schema:
@@ -167,10 +213,13 @@ paths:
     post:
       consumes:
       - application/json
-      description: Pull new docker image from registry
+      description: Pulls the given image tag from the configured registry and returns
+        200 when the pull completes. Missing tag or malformed JSON yields 400; a registry,
+        authentication or manifest error from the daemon yields 500.
       operationId: add-image
       parameters:
       - description: Docker instance id
+        example: main
         in: path
         name: instance_id
         required: true
@@ -203,11 +252,18 @@ paths:
     post:
       consumes:
       - application/json
-      description: Pull new image, rollout compose service containers and rollback
-        on failure
+      description: 'Pulls the new image and rolls every container of the compose service
+        over to it serially (remove, recreate, start, health-check). If any step fails,
+        the service is rolled back to the previous image. Response semantics: 200
+        when the new image is fully rolled out; 200 also when the rollout failed but
+        the rollback succeeded (the service runs the previous image again); 200 when
+        the service matches zero containers and the pull succeeded (nothing to do);
+        500 when the container lookup fails or both rollout and rollback fail. service
+        and image are required (400 otherwise).'
       operationId: release-deploy
       parameters:
       - description: Docker instance id
+        example: main
         in: path
         name: instance_id
         required: true
@@ -236,8 +292,27 @@ paths:
       summary: Release deploy new docker image
       tags:
       - deploy
+  /health:
+    get:
+      description: Returns 200 when the HTTP server is running.
+      operationId: health
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: string
+      summary: Liveness probe
+      tags:
+      - system
+schemes:
+- http
+- https
 swagger: "2.0"
 tags:
+- description: Service liveness and documentation endpoints
+  name: system
 - description: APIs to manage docker images
   name: images
 - description: APIs to manage containers

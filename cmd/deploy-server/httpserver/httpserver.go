@@ -3,6 +3,9 @@ package httpserver
 import (
 	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
+	"time"
 
 	"drone-deploy/internal/application/usecase"
 	"drone-deploy/internal/shared/kernel"
@@ -23,12 +26,22 @@ import (
 const (
 	HeaderBufferSize   = 8192
 	MultipartBodyLimit = 104857600
+	indexHtmlFileName  = "index.html"
 )
+
+// staticDirPath holds the built mdBook output. It is a variable so tests can
+// point it at a temporary directory.
+var staticDirPath = "static"
 
 // Server
 // @title          deploy-server
-// @version        0.0.1
-// @description    deploy-server provides HTTP API to manage docker images, containers and release deploys of drone-deploy service.
+// @version        1.0.0
+// @description    HTTP API to manage docker images and containers and to release docker-compose services. Business endpoints are scoped by docker instance id; the server can also serve the built mdBook.
+// @BasePath       /
+// @schemes        http https
+//
+// @tag.name system
+// @tag.description Service liveness and documentation endpoints
 //
 // @tag.name images
 // @tag.description APIs to manage docker images
@@ -67,9 +80,20 @@ func SetupServer(otlpConfig otlp_go.OtlpConfig, docker *usecase.DockerManager, d
 		},
 	)
 
+	hasBook := bookAvailable(staticDirPath)
+	if hasBook {
+		serverApp.Server.Static("/", staticDirPath, fiber.Static{
+			Index:         indexHtmlFileName,
+			CacheDuration: 300 * time.Second,
+			Compress:      true,
+			ByteRange:     true,
+			Browse:        false,
+		})
+	}
+
 	serverApp.initMiddlewares(otlpConfig)
 
-	serverApp.CreateSystemGroup(serverApp.Server)
+	serverApp.CreateSystemGroup(serverApp.Server, !hasBook)
 	serverApp.Server.Get("/monitor", monitor.New())
 
 	api := serverApp.Server.Group("/api")
@@ -95,6 +119,12 @@ func (s *Server) Start(config Config) error {
 func (s *Server) Shutdown(ctx kernel.Ctx) error {
 	slog.Info("http server shutting down")
 	return s.Server.ShutdownWithContext(ctx)
+}
+
+// bookAvailable reports whether dir contains a built mdBook index.
+func bookAvailable(dir string) bool {
+	info, err := os.Stat(filepath.Join(dir, indexHtmlFileName))
+	return err == nil && !info.IsDir()
 }
 
 func (s *Server) initMiddlewares(otlpConfig otlp_go.OtlpConfig) {

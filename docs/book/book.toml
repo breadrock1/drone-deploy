@@ -1,0 +1,9 @@
+[book]
+title = "Drone Deploy"
+authors = ["Drone Deploy contributors"]
+description = "Drone CI plugin and HTTP server for rolling docker-compose services over to new images"
+language = "en"
+src = "src"
+
+[build]
+build-dir = "../../static"

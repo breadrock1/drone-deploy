@@ -15,9 +15,30 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/": {
+            "get": {
+                "description": "Returns a plain-text status string, or the built documentation index when static/index.html exists.",
+                "produces": [
+                    "text/plain"
+                ],
+                "tags": [
+                    "system"
+                ],
+                "summary": "Home page",
+                "operationId": "home",
+                "responses": {
+                    "200": {
+                        "description": "deploy-server is running",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/instances/{instance_id}/containers": {
             "get": {
-                "description": "Load containers list",
+                "description": "Lists all containers (running and stopped) on the selected docker daemon. Returns 400 when instance_id is missing and 500 when the daemon cannot be reached.",
                 "produces": [
                     "application/json"
                 ],
@@ -29,6 +50,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
+                        "example": "main",
                         "description": "Docker instance id",
                         "name": "instance_id",
                         "in": "path",
@@ -45,6 +67,12 @@ const docTemplate = `{
                             }
                         }
                     },
+                    "400": {
+                        "description": "Missing or invalid path parameter",
+                        "schema": {
+                            "$ref": "#/definitions/form.BadRequestError"
+                        }
+                    },
                     "500": {
                         "description": "Internal server error",
                         "schema": {
@@ -56,7 +84,7 @@ const docTemplate = `{
         },
         "/api/v1/instances/{instance_id}/containers/{container_id}/restart": {
             "post": {
-                "description": "Restart container by id",
+                "description": "Restarts the container by id on the selected docker daemon. Missing path params yield 400; an unknown container or daemon error yields 500.",
                 "consumes": [
                     "application/json"
                 ],
@@ -71,6 +99,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
+                        "example": "main",
                         "description": "Docker instance id",
                         "name": "instance_id",
                         "in": "path",
@@ -78,6 +107,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
+                        "example": "3f2a1b",
                         "description": "Container ID to restart",
                         "name": "container_id",
                         "in": "path",
@@ -108,7 +138,7 @@ const docTemplate = `{
         },
         "/api/v1/instances/{instance_id}/images": {
             "get": {
-                "description": "Load docker images list",
+                "description": "Lists every image known to the selected docker daemon, including dangling ones. Returns 400 when instance_id is missing and 500 when the daemon cannot be reached.",
                 "produces": [
                     "application/json"
                 ],
@@ -120,6 +150,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
+                        "example": "main",
                         "description": "Docker instance id",
                         "name": "instance_id",
                         "in": "path",
@@ -136,6 +167,12 @@ const docTemplate = `{
                             }
                         }
                     },
+                    "400": {
+                        "description": "Missing or invalid path parameter",
+                        "schema": {
+                            "$ref": "#/definitions/form.BadRequestError"
+                        }
+                    },
                     "500": {
                         "description": "Internal server error",
                         "schema": {
@@ -147,7 +184,7 @@ const docTemplate = `{
         },
         "/api/v1/instances/{instance_id}/images/add": {
             "post": {
-                "description": "Pull new docker image from registry",
+                "description": "Pulls the given image tag from the configured registry and returns 200 when the pull completes. Missing tag or malformed JSON yields 400; a registry, authentication or manifest error from the daemon yields 500.",
                 "consumes": [
                     "application/json"
                 ],
@@ -162,6 +199,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
+                        "example": "main",
                         "description": "Docker instance id",
                         "name": "instance_id",
                         "in": "path",
@@ -201,7 +239,7 @@ const docTemplate = `{
         },
         "/api/v1/instances/{instance_id}/release": {
             "post": {
-                "description": "Pull new image, rollout compose service containers and rollback on failure",
+                "description": "Pulls the new image and rolls every container of the compose service over to it serially (remove, recreate, start, health-check). If any step fails, the service is rolled back to the previous image. Response semantics: 200 when the new image is fully rolled out; 200 also when the rollout failed but the rollback succeeded (the service runs the previous image again); 200 when the service matches zero containers and the pull succeeded (nothing to do); 500 when the container lookup fails or both rollout and rollback fail. service and image are required (400 otherwise).",
                 "consumes": [
                     "application/json"
                 ],
@@ -216,6 +254,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
+                        "example": "main",
                         "description": "Docker instance id",
                         "name": "instance_id",
                         "in": "path",
@@ -252,6 +291,27 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "/health": {
+            "get": {
+                "description": "Returns 200 when the HTTP server is running.",
+                "produces": [
+                    "text/plain"
+                ],
+                "tags": [
+                    "system"
+                ],
+                "summary": "Liveness probe",
+                "operationId": "health",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
@@ -281,16 +341,20 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "container_id": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "3f2a1b"
                 },
                 "container_name": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "/shop-web-1"
                 },
                 "image_id": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "sha256:abc123"
                 },
                 "image_tag": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "dev.sova.local:5000/shop-web:1.0.0"
                 }
             }
         },
@@ -298,16 +362,20 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "container": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "app"
                 },
                 "image": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "dev.sova.local:5000/shop-web:1.0.0"
                 },
                 "project": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "shop"
                 },
                 "service": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "web"
                 }
             }
         },
@@ -315,13 +383,16 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "containers": {
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 1
                 },
                 "created": {
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 1700000000
                 },
                 "id": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "sha256:abc123"
                 },
                 "repo_tags": {
                     "type": "array",
@@ -330,7 +401,8 @@ const docTemplate = `{
                     }
                 },
                 "size": {
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 123456789
                 }
             }
         },
@@ -363,6 +435,10 @@ const docTemplate = `{
     },
     "tags": [
         {
+            "description": "Service liveness and documentation endpoints",
+            "name": "system"
+        },
+        {
             "description": "APIs to manage docker images",
             "name": "images"
         },
@@ -379,12 +455,12 @@ const docTemplate = `{
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "0.0.1",
+	Version:          "1.0.0",
 	Host:             "",
-	BasePath:         "",
-	Schemes:          []string{},
+	BasePath:         "/",
+	Schemes:          []string{"http", "https"},
 	Title:            "deploy-server",
-	Description:      "deploy-server provides HTTP API to manage docker images, containers and release deploys of drone-deploy service.",
+	Description:      "HTTP API to manage docker images and containers and to release docker-compose services. Business endpoints are scoped by docker instance id; the server can also serve the built mdBook.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",
