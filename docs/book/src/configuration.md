@@ -6,8 +6,8 @@ Configuration is read with Viper from a TOML file and environment variables.
    `./configs`, `../configs` and `../../configs`.
 2. Environment variables use the `PLUGIN_` prefix; `.` is replaced with `_`.
    They override values from the file.
-3. The `drone-deploy` plugin accepts `-d` / `--dotenv` to load a `.env` file
-   first. `deploy-server` has no flags and always loads `.env` if present.
+3. Both binaries accept `-d` / `--dotenv` to load a `.env` file first; without
+   the flag `.env` is not loaded.
 4. A missing config file is not an error: the service falls back to environment
    variables.
 

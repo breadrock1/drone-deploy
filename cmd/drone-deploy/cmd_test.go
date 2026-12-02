@@ -1,7 +1,8 @@
-package cmd
+package main
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -17,10 +18,10 @@ instance_id = "file-instance"
 	t.Setenv("PLUGIN_DEPLOY_IMAGE", "img-env")
 
 	// The CLI flag takes priority over deploy.instance_id from config/env.
-	rootCmd.SetArgs([]string{"--instance-id", "cli-instance"})
-	rootCmd.SetOut(os.Stdout)
-	rootCmd.SetErr(os.Stderr)
-	t.Cleanup(func() { rootCmd.SetArgs(nil) })
+	launchServer.SetArgs([]string{"--instance-id", "cli-instance"})
+	launchServer.SetOut(os.Stdout)
+	launchServer.SetErr(os.Stderr)
+	t.Cleanup(func() { launchServer.SetArgs(nil) })
 
 	cfg := Execute()
 	if cfg == nil {
@@ -43,10 +44,10 @@ func TestExecute_DotenvMissingIsHarmless(t *testing.T) {
 	})
 
 	// --dotenv without a .env file just logs a warning and still runs.
-	rootCmd.SetArgs([]string{"--dotenv"})
-	rootCmd.SetOut(os.Stdout)
-	rootCmd.SetErr(os.Stderr)
-	t.Cleanup(func() { rootCmd.SetArgs(nil) })
+	launchServer.SetArgs([]string{"--dotenv"})
+	launchServer.SetOut(os.Stdout)
+	launchServer.SetErr(os.Stderr)
+	t.Cleanup(func() { launchServer.SetArgs(nil) })
 
 	cfg := Execute()
 	if cfg == nil {
@@ -55,4 +56,25 @@ func TestExecute_DotenvMissingIsHarmless(t *testing.T) {
 	if cfg.Server.Http.Address != ":8080" {
 		t.Errorf("server.http.address = %q, want :8080", cfg.Server.Http.Address)
 	}
+}
+
+// runInTempDir chdirs into a fresh temp directory (populated with the given
+// files) for the duration of the test and restores the previous working
+// directory afterwards.
+func runInTempDir(t *testing.T, files map[string]string) {
+	t.Helper()
+	dir := t.TempDir()
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+	}
+	prev, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Getwd: %v", err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatalf("Chdir: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(prev) })
 }

@@ -6,7 +6,7 @@ WORKDIR /app
 
 COPY . .
 
-RUN go mod download && make docs && make build
+RUN go mod download && make gen-docs && make build
 
 
 FROM alpine:latest

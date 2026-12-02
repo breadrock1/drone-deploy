@@ -9,9 +9,8 @@ import (
 	"time"
 
 	"github.com/breadrock1/otlp-go/otlp"
-	"github.com/joho/godotenv"
 
-	"drone-deploy/cmd"
+	"drone-deploy/cmd/bootstrap"
 	"drone-deploy/cmd/deploy-server/httpserver"
 	"drone-deploy/internal/application/usecase"
 
@@ -23,20 +22,16 @@ const (
 )
 
 func main() {
-	if err := godotenv.Load(".env"); err != nil {
-		slog.Warn("failed to load .env file")
-	}
-
-	servConfig, err := cmd.InitConfig()
-	if err != nil {
-		slog.Error("application config loading failed", slog.String("err", err.Error()))
-		os.Exit(1)
+	servConfig := Execute()
+	if servConfig == nil {
+		// --help (or any path where the command did not run) returns no config.
+		return
 	}
 
 	logger := otlp_go.InitLocalLogger(servConfig.Otlp)
 	slog.SetDefault(logger)
 
-	pool, err := cmd.BuildDockerPool(servConfig.Docker)
+	pool, err := bootstrap.BuildDockerPool(servConfig.Docker)
 	if err != nil {
 		slog.Error("failed to init docker instances", slog.String("err", err.Error()))
 		os.Exit(1)

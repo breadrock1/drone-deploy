@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"os"
 
-	"drone-deploy/cmd"
+	"drone-deploy/cmd/bootstrap"
 	"drone-deploy/internal/application/usecase"
 	"drone-deploy/internal/shared/kernel"
 
@@ -13,12 +13,16 @@ import (
 )
 
 func main() {
-	servConfig := cmd.Execute()
+	servConfig := Execute()
+	if servConfig == nil {
+		// --help (or any path where the command did not run) returns no config.
+		return
+	}
 
 	logger := otlp_go.InitLocalLogger(servConfig.Otlp)
 	slog.SetDefault(logger)
 
-	pool, err := cmd.BuildDockerPool(servConfig.Docker)
+	pool, err := bootstrap.BuildDockerPool(servConfig.Docker)
 	if err != nil {
 		slog.Error("failed to init docker instances", slog.String("err", err.Error()))
 		os.Exit(1)

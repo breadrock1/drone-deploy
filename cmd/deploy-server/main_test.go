@@ -112,3 +112,14 @@ func TestMain_InvalidConfigExitsOne(t *testing.T) {
 		t.Fatalf("exit = %v, want code 1", err)
 	}
 }
+
+func TestMain_HelpExitsZero(t *testing.T) {
+	bin := buildServerBinary(t)
+	out, err := exec.Command(bin, "--help").CombinedOutput()
+	if err != nil {
+		t.Fatalf("--help exited with an error: %v\n%s", err, out)
+	}
+	if !strings.Contains(string(out), "--dotenv") {
+		t.Errorf("help does not mention --dotenv:\n%s", out)
+	}
+}

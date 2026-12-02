@@ -1,17 +1,18 @@
-package cmd
+package bootstrap
 
 import (
 	"strings"
 	"testing"
 	"time"
 
+	"drone-deploy/cmd/config"
 	"drone-deploy/internal/application/services/manager"
 	"drone-deploy/internal/infrastucture/docker"
 )
 
 func TestBuildDockerPool(t *testing.T) {
-	cfg := DockerConfig{
-		Instances: []InstanceConfig{
+	cfg := config.DockerConfig{
+		Instances: []config.InstanceConfig{
 			{ID: "main", Config: docker.Config{Host: "http://127.0.0.1:0", Timeout: time.Second}},
 			{ID: "worker", Config: docker.Config{Host: "unix:///tmp/nonexistent-docker.sock", Timeout: time.Second}},
 		},
@@ -34,7 +35,7 @@ func TestBuildDockerPool(t *testing.T) {
 }
 
 func TestBuildDockerPool_EmptyInstances(t *testing.T) {
-	pool, err := BuildDockerPool(DockerConfig{})
+	pool, err := BuildDockerPool(config.DockerConfig{})
 	if err != nil {
 		t.Fatalf("BuildDockerPool: %v", err)
 	}
@@ -46,8 +47,8 @@ func TestBuildDockerPool_EmptyInstances(t *testing.T) {
 }
 
 func TestBuildDockerPool_CreateClientError(t *testing.T) {
-	cfg := DockerConfig{
-		Instances: []InstanceConfig{
+	cfg := config.DockerConfig{
+		Instances: []config.InstanceConfig{
 			// No scheme separator — ParseHostURL fails and CreateClient errors.
 			{ID: "bad", Config: docker.Config{Host: "malformed-host"}},
 		},

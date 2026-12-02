@@ -79,3 +79,14 @@ func TestMain_InProcess(t *testing.T) {
 
 	main() // must not call os.Exit for this configuration
 }
+
+func TestMain_HelpExitsZero(t *testing.T) {
+	bin := buildBinary(t)
+	out, err := exec.Command(bin, "--help").CombinedOutput()
+	if err != nil {
+		t.Fatalf("--help exited with an error: %v\n%s", err, out)
+	}
+	if !strings.Contains(string(out), "--instance-id") {
+		t.Errorf("help does not mention --instance-id:\n%s", out)
+	}
+}

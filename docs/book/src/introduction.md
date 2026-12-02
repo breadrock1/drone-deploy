@@ -14,12 +14,12 @@ is no `docker-compose` binary involved.
 
 ## Endpoints of `deploy-server`
 
-| Endpoint                              | Purpose                                                       |
-|---------------------------------------|---------------------------------------------------------------|
-| [`/health`](/health)                  | Liveness                                                      |
-| [`/monitor`](/monitor)                | Fiber runtime monitor                                         |
-| [`/metrics`](/metrics)                | Prometheus metrics                                            |
-| [`/api/swagger`](/api/swagger)        | Swagger UI                                                    |
+| Endpoint                       | Purpose                |
+|--------------------------------|------------------------|
+| [`/health`](/health)           | Liveness               |
+| [`/monitor`](/monitor)         | Fiber runtime monitor  |
+| [`/metrics`](/metrics)         | Prometheus metrics     |
+| [`/api/swagger`](/api/swagger) | Swagger UI             |
 
 ## How a rollout works
 
